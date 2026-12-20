@@ -1,0 +1,129 @@
+services:
+  # ── Persistent Database (internal only — not publicly exposed) ──────────────
+  mongo:
+    image: mongo:7
+    container_name: diet-mongo
+    restart: unless-stopped
+    volumes:
+      - mongo_data:/data/db
+    networks:
+      - diet-net
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+
+  # ── Microservice 1: Food Service ────────────────────────────────────────────
+  food-service:
+    build:
+      context: ./services/food-service
+      dockerfile: Dockerfile
+    image: ${DOCKERHUB_USERNAME:-local}/diet-food-service:${IMAGE_TAG:-latest}
+    container_name: diet-food-service
+    restart: unless-stopped
+    environment:
+      - PORT=5001
+      - MONGO_URI=${MONGO_URI:-mongodb://mongo:27017/}
+      - MONGO_DB_NAME=${MONGO_DB_NAME:-diet_optimizer}
+      - FOODS_COLLECTION=${FOODS_COLLECTION:-foods}
+      - CORS_ORIGINS=${CORS_ORIGINS:-http://localhost,http://127.0.0.1,http://localhost:80}
+    depends_on:
+      mongo:
+        condition: service_healthy
+    networks:
+      - diet-net
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5001/health', timeout=3)"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  # ── Microservice 2: History Service ─────────────────────────────────────────
+  history-service:
+    build:
+      context: ./services/history-service
+      dockerfile: Dockerfile
+    image: ${DOCKERHUB_USERNAME:-local}/diet-history-service:${IMAGE_TAG:-latest}
+    container_name: diet-history-service
+    restart: unless-stopped
+    environment:
+      - PORT=5003
+      - MONGO_URI=${MONGO_URI:-mongodb://mongo:27017/}
+      - MONGO_DB_NAME=${MONGO_DB_NAME:-diet_optimizer}
+      - RESULTS_COLLECTION=${RESULTS_COLLECTION:-results}
+      - CORS_ORIGINS=${CORS_ORIGINS:-http://localhost,http://127.0.0.1,http://localhost:80}
+    depends_on:
+      mongo:
+        condition: service_healthy
+    networks:
+      - diet-net
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5003/health', timeout=3)"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  # ── Microservice 3: Optimizer Service ───────────────────────────────────────
+  optimizer-service:
+    build:
+      context: ./services/optimizer-service
+      dockerfile: Dockerfile
+    image: ${DOCKERHUB_USERNAME:-local}/diet-optimizer-service:${IMAGE_TAG:-latest}
+    container_name: diet-optimizer-service
+    restart: unless-stopped
+    environment:
+      - PORT=5002
+      - FOOD_SERVICE_URL=${FOOD_SERVICE_URL:-http://food-service:5001}
+      - HISTORY_SERVICE_URL=${HISTORY_SERVICE_URL:-http://history-service:5003}
+      - REQUEST_TIMEOUT=${REQUEST_TIMEOUT:-10}
+      - CORS_ORIGINS=${CORS_ORIGINS:-http://localhost,http://127.0.0.1,http://localhost:80}
+    depends_on:
+      food-service:
+        condition: service_healthy
+      history-service:
+        condition: service_healthy
+    networks:
+      - diet-net
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5002/health', timeout=3)"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  # ── Frontend & Nginx API Gateway ────────────────────────────────────────────
+  gateway:
+    build:
+      context: .
+      dockerfile: gateway/Dockerfile
+    image: ${DOCKERHUB_USERNAME:-local}/diet-gateway:${IMAGE_TAG:-latest}
+    container_name: diet-gateway
+    restart: unless-stopped
+    ports:
+      - "${GATEWAY_PORT:-80}:80"
+    depends_on:
+      food-service:
+        condition: service_healthy
+      optimizer-service:
+        condition: service_healthy
+      history-service:
+        condition: service_healthy
+    networks:
+      - diet-net
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
+
+networks:
+  diet-net:
+    driver: bridge
+
+volumes:
+  mongo_data:

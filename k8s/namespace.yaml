@@ -1,0 +1,6 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: diet-optimizer
+  labels:
+    app.kubernetes.io/part-of: diet-optimizer

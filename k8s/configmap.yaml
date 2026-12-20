@@ -1,0 +1,14 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: diet-config
+  namespace: diet-optimizer
+data:
+  MONGO_URI: "mongodb://mongo:27017/"
+  MONGO_DB_NAME: "diet_optimizer"
+  FOODS_COLLECTION: "foods"
+  RESULTS_COLLECTION: "results"
+  FOOD_SERVICE_URL: "http://food-service:5001"
+  HISTORY_SERVICE_URL: "http://history-service:5003"
+  REQUEST_TIMEOUT: "10"
+  CORS_ORIGINS: "http://localhost,http://127.0.0.1,http://localhost:30080"

@@ -1,6 +1,7 @@
-// Relative URLs for Elastic Beanstalk, EC2, and same-origin serving.
-// Fall back to http://localhost:5000 only when testing directly via file:// protocol.
-const API_BASE = window.location.protocol === "file:" ? "http://localhost:5000" : "";
+// Relative URLs route through the Nginx API Gateway (/foods, /optimize, /results)
+// to the internal Food, Optimizer, and History microservices.
+// Fall back to http://localhost only when opened directly via file:// protocol.
+const API_BASE = window.location.protocol === "file:" ? "http://localhost" : "";
 
 let selectedTechnique = "ga";
 const $ = (s) => document.querySelector(s);
