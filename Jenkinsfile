@@ -169,9 +169,13 @@ pipeline {
             }
         }
 
+        
         stage('8. Publish Test Reports') {
             steps {
-                junit allowEmptyResults: false, testResults: 'reports/*.xml'
+                 junit allowEmptyResults: false, testResults: 'reports/*.xml'
+
+                archiveArtifacts artifacts: 'reports/selenium-screenshots/*.png',
+                         allowEmptyArchive: true
             }
         }
 
