@@ -35,21 +35,29 @@ pipeline {
             }
             steps {
                 sh '''
+                    set -e
+
+                    export HOME=/tmp
+                    export PYTHONUSERBASE=/tmp/python-user
+                    export PATH="$PYTHONUSERBASE/bin:$PATH"
+
+                    mkdir -p "$PYTHONUSERBASE"
+
                     echo "Docker Build Agent:"
                     python --version
                     pip --version
 
                     echo "Installing Food Service dependencies..."
-                    pip install --no-cache-dir -r services/food-service/requirements.txt
+                    pip install --user --no-cache-dir -r services/food-service/requirements.txt
 
                     echo "Installing Optimizer Service dependencies..."
-                    pip install --no-cache-dir -r services/optimizer-service/requirements.txt
+                    pip install --user --no-cache-dir -r services/optimizer-service/requirements.txt
 
                     echo "Installing History Service dependencies..."
-                    pip install --no-cache-dir -r services/history-service/requirements.txt
+                    pip install --user --no-cache-dir -r services/history-service/requirements.txt
 
                     echo "Installing development dependencies..."
-                    pip install --no-cache-dir -r requirements-dev.txt
+                    pip install --user --no-cache-dir -r requirements-dev.txt
 
                     echo "Validating Python application components..."
                     python -m py_compile \
@@ -67,6 +75,7 @@ pipeline {
         stage('3. Run Unit Tests') {
             steps {
                 sh '''
+                    set -e
                     python3 -m venv ${VENV_DIR}
                     . ${VENV_DIR}/bin/activate
                     pip install --upgrade pip
@@ -84,6 +93,8 @@ pipeline {
         stage('4. Build Docker Images') {
             steps {
                 sh '''
+                    set -e
+
                     docker build -t ${DOCKERHUB_USERNAME}/diet-food-service:${IMAGE_TAG} \
                         -t ${DOCKERHUB_USERNAME}/diet-food-service:latest \
                         ./services/food-service
@@ -107,6 +118,8 @@ pipeline {
         stage('5. Push Images to DockerHub') {
             steps {
                 sh '''
+                    set -e
+
                     echo "${DOCKERHUB_CREDENTIALS_PSW}" | docker login \
                         -u "${DOCKERHUB_CREDENTIALS_USR}" --password-stdin
 
@@ -121,6 +134,8 @@ pipeline {
         stage('6. Deploy to Minikube') {
             steps {
                 sh '''
+                    set -e
+
                     kubectl apply -f k8s/namespace.yaml
                     kubectl apply -f k8s/configmap.yaml
                     kubectl apply -f k8s/mongodb-pv-pvc.yaml
@@ -144,6 +159,8 @@ pipeline {
         stage('7. Selenium Functional Testing') {
             steps {
                 sh '''
+                    set -e
+
                     . ${VENV_DIR}/bin/activate
                     APP_URL=$(minikube service gateway -n ${K8S_NAMESPACE} --url | head -n 1)
                     echo "Running Selenium functional tests against: ${APP_URL}"
