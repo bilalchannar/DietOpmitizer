@@ -1,3 +1,4 @@
+
 pipeline {
     agent any
 
@@ -6,7 +7,6 @@ pipeline {
         DOCKERHUB_USERNAME    = "${DOCKERHUB_CREDENTIALS_USR}"
         IMAGE_TAG             = "${env.BUILD_NUMBER}"
         K8S_NAMESPACE         = "diet-optimizer"
-        PYTHON_BIN            = "python3"
         VENV_DIR              = ".venv-ci"
     }
 
@@ -14,26 +14,52 @@ pipeline {
         stage('1. GitHub Checkout') {
             steps {
                 checkout scm
-                sh 'git log -1 --oneline'
+                sh '''
+                    echo "Repository Information:"
+                    git remote -v
+                    echo "Current Branch:"
+                    git branch --show-current
+                    echo "Latest Commit:"
+                    git log -1 --oneline
+                    echo "Checkout completed successfully."
+                '''
             }
         }
 
         stage('2. Build Individual Microservices') {
+            agent {
+                docker {
+                    image 'python:3.12-slim'
+                    reuseNode true
+                }
+            }
             steps {
                 sh '''
-                    ${PYTHON_BIN} -m venv ${VENV_DIR}
-                    . ${VENV_DIR}/bin/activate
-                    pip install --upgrade pip
-                    pip install -r services/food-service/requirements.txt
-                    pip install -r services/optimizer-service/requirements.txt
-                    pip install -r services/history-service/requirements.txt
-                    pip install -r requirements-dev.txt
+                    echo "Docker Build Agent:"
+                    python --version
+                    pip --version
+
+                    echo "Installing Food Service dependencies..."
+                    pip install --no-cache-dir -r services/food-service/requirements.txt
+
+                    echo "Installing Optimizer Service dependencies..."
+                    pip install --no-cache-dir -r services/optimizer-service/requirements.txt
+
+                    echo "Installing History Service dependencies..."
+                    pip install --no-cache-dir -r services/history-service/requirements.txt
+
+                    echo "Installing development dependencies..."
+                    pip install --no-cache-dir -r requirements-dev.txt
+
+                    echo "Validating Python application components..."
                     python -m py_compile \
                         services/food-service/app.py \
                         services/optimizer-service/app.py \
                         services/optimizer-service/GA.py \
                         services/optimizer-service/CSP.py \
                         services/history-service/app.py
+
+                    echo "All microservices built and validated successfully."
                 '''
             }
         }
@@ -41,7 +67,14 @@ pipeline {
         stage('3. Run Unit Tests') {
             steps {
                 sh '''
+                    python3 -m venv ${VENV_DIR}
                     . ${VENV_DIR}/bin/activate
+                    pip install --upgrade pip
+                    pip install -r services/food-service/requirements.txt
+                    pip install -r services/optimizer-service/requirements.txt
+                    pip install -r services/history-service/requirements.txt
+                    pip install -r requirements-dev.txt
+
                     mkdir -p reports
                     pytest tests/unit -v --junitxml=reports/unit-tests.xml
                 '''
@@ -74,7 +107,8 @@ pipeline {
         stage('5. Push Images to DockerHub') {
             steps {
                 sh '''
-                    echo "${DOCKERHUB_CREDENTIALS_PSW}" | docker login -u "${DOCKERHUB_CREDENTIALS_USR}" --password-stdin
+                    echo "${DOCKERHUB_CREDENTIALS_PSW}" | docker login \
+                        -u "${DOCKERHUB_CREDENTIALS_USR}" --password-stdin
 
                     for svc in diet-food-service diet-optimizer-service diet-history-service diet-gateway; do
                         docker push ${DOCKERHUB_USERNAME}/${svc}:${IMAGE_TAG}
