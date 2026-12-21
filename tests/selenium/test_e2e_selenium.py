@@ -68,6 +68,6 @@ def test_add_food_and_run_optimization_and_view_history(browser):
     assert len(rows) >= 1
 
 
-    def test_screenshot_capture_verification(browser):
+def test_screenshot_capture_verification(browser):
     browser.get("https://example.com")
     assert False, "Temporary failure to verify screenshot capture"
