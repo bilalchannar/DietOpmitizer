@@ -16,8 +16,8 @@ pipeline {
                 sh '''
                     echo "Repository Information:"
                     git remote -v
-                    echo "Current Branch:"
-                    git branch --show-current
+                    echo "Current Branch: $GIT_BRANCH"
+                
                     echo "Latest Commit:"
                     git log -1 --oneline
                     echo "Checkout completed successfully."
@@ -66,7 +66,10 @@ pipeline {
                         services/optimizer-service/CSP.py \
                         services/history-service/app.py
 
+                    
+                    test -f gateway/Dockerfile && test -f gateway/nginx.conf && echo "Gateway Dockerfile and nginx configuration validated."
                     echo "All microservices built and validated successfully."
+                    
                 '''
             }
         }
