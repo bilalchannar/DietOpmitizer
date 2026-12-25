@@ -1,0 +1,15 @@
+# Minimal values for kube-prometheus-stack (Helm release: monitoring, namespace: monitoring)
+# NOTE: monitoring was deployed with the chart defaults; this file records the
+# components used so the setup can be reproduced. It is not a dump of every default.
+grafana:
+  enabled: true
+prometheus:
+  enabled: true
+  prometheusSpec:
+    serviceMonitorSelectorNilUsesHelmValues: false
+alertmanager:
+  enabled: true
+kubeStateMetrics:
+  enabled: true
+nodeExporter:
+  enabled: true
